@@ -15,7 +15,7 @@ MVP mobile para aproximar clientes de salões e profissionais. O fluxo implement
 
 ## Preparar no computador
 
-O workspace recebeu o código Dart, mas não tem o Flutter SDK instalado para gerar os diretórios nativos nem executar o app. Com Flutter instalado:
+Antes de executar, instale o Flutter SDK e gere os diretórios nativos para as plataformas desejadas. Rode os comandos abaixo na pasta do projeto:
 
 1. Abra um projeto Supabase novo para o Bely. Não use o banco Beauty Maybe, que pertence a outro produto.
 2. No Supabase, abra **SQL Editor** e execute `supabase/schema.sql` uma vez.
