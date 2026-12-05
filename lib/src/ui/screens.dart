@@ -255,7 +255,81 @@ class SalonHome extends StatelessWidget {
     final name = TextEditingController(text: service?.name ?? '');
     final price = TextEditingController(text: service?.price.toStringAsFixed(2) ?? '');
     final mins = TextEditingController(text: service?.durationMinutes.toString() ?? '45');
-    showDialog<void>(context: context, builder: (dialogContext) => AlertDialog(title: Text(service == null ? 'Novo serviço' : 'Editar serviço'), content: Column(mainAxisSize: MainAxisSize.min, children: [TextField(controller: name, decoration: const InputDecoration(labelText: 'Nome do serviço')), const SizedBox(height: 10), TextField(controller: price, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'Preço (R\$)')), const SizedBox(height: 10), TextField(controller: mins, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Duração (minutos)'))]), actions: [TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Voltar')), FilledButton(onPressed: () { final p = double.tryParse(price.text.replaceAll(',', '.')); final m = int.tryParse(mins.text); if (name.text.trim().isNotEmpty && p != null && m != null) { final cubit = context.read<SalonCubit>(); if (service == null) { cubit.addService(name.text.trim(), p, m); } else { cubit.updateService(service.id, name.text.trim(), p, m); } Navigator.pop(dialogContext); } }, child: const Text('Salvar'))])).whenComplete(() { name.dispose(); price.dispose(); mins.dispose(); });
+    var saving = false;
+    String? errorMessage;
+
+    showDialog<void>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, setDialogState) => AlertDialog(
+          title: Text(service == null ? 'Novo serviço' : 'Editar serviço'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(controller: name, decoration: const InputDecoration(labelText: 'Nome do serviço')),
+              const SizedBox(height: 10),
+              TextField(controller: price, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'Preço (R\$)')),
+              const SizedBox(height: 10),
+              TextField(controller: mins, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Duração (minutos)')),
+              if (errorMessage != null) ...[
+                const SizedBox(height: 12),
+                Text(errorMessage!, style: TextStyle(color: Theme.of(dialogContext).colorScheme.error)),
+              ],
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: saving ? null : () => Navigator.pop(dialogContext),
+              child: const Text('Voltar'),
+            ),
+            FilledButton(
+              onPressed: saving
+                  ? null
+                  : () async {
+                      final serviceName = name.text.trim();
+                      final parsedPrice = double.tryParse(price.text.replaceAll(',', '.'));
+                      final parsedMinutes = int.tryParse(mins.text);
+                      if (serviceName.isEmpty || parsedPrice == null || parsedMinutes == null) {
+                        setDialogState(() => errorMessage = 'Preencha nome, preço e duração com valores válidos.');
+                        return;
+                      }
+                      if (parsedPrice < 0 || parsedMinutes < 5 || parsedMinutes > 600) {
+                        setDialogState(() => errorMessage = 'O preço não pode ser negativo e a duração deve ser de 5 a 600 minutos.');
+                        return;
+                      }
+
+                      setDialogState(() {
+                        saving = true;
+                        errorMessage = null;
+                      });
+                      try {
+                        final cubit = context.read<SalonCubit>();
+                        if (service == null) {
+                          await cubit.addService(serviceName, parsedPrice, parsedMinutes);
+                        } else {
+                          await cubit.updateService(service.id, serviceName, parsedPrice, parsedMinutes);
+                        }
+                        if (dialogContext.mounted) Navigator.pop(dialogContext);
+                      } catch (error) {
+                        if (!dialogContext.mounted) return;
+                        setDialogState(() {
+                          saving = false;
+                          errorMessage = 'Não foi possível salvar o serviço: $error';
+                        });
+                      }
+                    },
+              child: saving
+                  ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                  : const Text('Salvar'),
+            ),
+          ],
+        ),
+      ),
+    ).whenComplete(() {
+      name.dispose();
+      price.dispose();
+      mins.dispose();
+    });
   }
 
   void _editSalon(BuildContext context, Map<String, dynamic> salon) {
